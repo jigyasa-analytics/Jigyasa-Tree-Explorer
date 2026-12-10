@@ -1,0 +1,12 @@
+# Install jigyasa_tree 0.1.4 or newer FIRST: the file included in this folder,
+# TestPyPI or GitHub (it is not on PyPI yet). See the README, "Install".
+streamlit>=1.40,<2
+pandas>=2.2,<2.4
+scikit-learn>=1.2,<1.8
+matplotlib>=3.6,<4.0
+openpyxl>=3.1,<4
+packaging>=21.0
+# Same numpy rule as the jigyasa_tree library, so pip picks matching versions
+# of the other packages on every Python version.
+numpy>=1.23,<1.25; python_version < "3.12"
+numpy>=2.0; python_version >= "3.12"
