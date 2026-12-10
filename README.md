@@ -9,7 +9,7 @@ The app runs on your own laptop or on an internal company server, for one
 person at a time. Uploaded data stays in the memory of the machine running the
 app; it is not saved to disk or sent anywhere else.
 
-**Version:** 10 (December 2026), built on jigyasa_tree 0.1.4. Released under
+**Version 1:** (10th December 2026), built on jigyasa_tree 0.1.4. Released under
 the MIT License (see [License](#license)).
 
 ## What it does
