@@ -366,9 +366,7 @@ the copyright and trademark notice, which must be kept with any copy or
 derivative work.
 
 The Jigyasa Tree library is also licensed under the Apache License,
-Version 2.0. The library file included here (0.1.4) was built before this
-change, so its package information still lists the earlier MIT license until
-the library is rebuilt.
+Version 2.0. 
 
 ## Trademarks
 
