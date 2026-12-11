@@ -1,0 +1,211 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<!-- Tree viewer for the jigyasa_tree app: smooth zoom and pan, click a box to
+     select its node. Self-contained: loads nothing from the internet. -->
+<style>
+  html, body { margin: 0; padding: 0; font-family: "Source Sans Pro", sans-serif; }
+  #frame { position: relative; overflow: hidden; border: 1px solid rgba(128,128,128,.3);
+           border-radius: 8px; background: #fff; cursor: grab; touch-action: none;
+           user-select: none; }
+  #frame.dragging { cursor: grabbing; }
+  #stage { position: absolute; left: 0; top: 0; transform-origin: 0 0; will-change: transform; }
+  #stage img { display: block; pointer-events: none; }
+  .box { position: absolute; border: 2px solid transparent; border-radius: 4px;
+         box-sizing: border-box; cursor: pointer; }
+  .box:hover { border-color: rgba(28, 126, 214, .55); background: rgba(28, 126, 214, .06); }
+  .box.selected { border-color: #e8590c; background: rgba(232, 89, 12, .10); }
+  #controls { position: absolute; right: 8px; top: 8px; display: flex; gap: 4px; z-index: 2; }
+  #controls button { min-width: 32px; height: 30px; border: 1px solid rgba(128,128,128,.4);
+           border-radius: 6px; background: #fff; font-size: 15px; cursor: pointer; color: #31333f; }
+  #controls button:hover { border-color: #e8590c; color: #e8590c; }
+  #tip { position: absolute; z-index: 3; pointer-events: none; display: none; max-width: 360px;
+         background: #31333f; color: #fff; font-size: 13px; line-height: 1.35;
+         padding: 6px 9px; border-radius: 6px; box-shadow: 0 2px 6px rgba(0,0,0,.2); }
+  #tip b { font-weight: 600; }
+</style>
+</head>
+<body>
+<div id="frame">
+  <div id="controls">
+    <button id="zoom-out" title="Zoom out">−</button>
+    <button id="zoom-in" title="Zoom in">+</button>
+    <button id="fit" title="Show the whole tree">Fit</button>
+  </div>
+  <div id="stage"><img id="img" alt="Decision tree"></div>
+  <div id="tip"></div>
+</div>
+<script>
+(function () {
+  "use strict";
+  // ---- Streamlit component messages ----
+  function send(type, data) {
+    window.parent.postMessage(Object.assign({ isStreamlitMessage: true, type: type }, data), "*");
+  }
+  function setHeight(h) { send("streamlit:setFrameHeight", { height: h }); }
+  function setValue(v) { send("streamlit:setComponentValue", { value: v, dataType: "json" }); }
+
+  var frame = document.getElementById("frame");
+  var stage = document.getElementById("stage");
+  var img = document.getElementById("img");
+  var tip = document.getElementById("tip");
+
+  var W = 1, H = 1;                 // picture size in pixels
+  var view = { s: 1, x: 0, y: 0 };  // shown now
+  var goal = { s: 1, x: 0, y: 0 };  // gliding towards
+  var minS = 0.05, maxS = 2, animating = false;
+  var source = null, boxes = {}, selected = null, clicks = 0;
+
+  function fitScale() { return Math.min(frame.clientWidth / W, frame.clientHeight / H); }
+  function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+
+  function keepInView(t) {
+    // Allow moving the picture, but never entirely out of the frame.
+    var fw = frame.clientWidth, fh = frame.clientHeight, w = W * t.s, h = H * t.s;
+    var m = 60;
+    t.x = w <= fw ? (fw - w) / 2 : clamp(t.x, fw - w - m, m);
+    t.y = h <= fh ? (fh - h) / 2 : clamp(t.y, fh - h - m, m);
+    return t;
+  }
+  function apply() {
+    stage.style.transform = "translate(" + view.x + "px," + view.y + "px) scale(" + view.s + ")";
+  }
+  function tick() {
+    // Ease the shown view towards the goal: smooth, frame-rate independent.
+    var k = 0.28;
+    view.s += (goal.s - view.s) * k; view.x += (goal.x - view.x) * k; view.y += (goal.y - view.y) * k;
+    var done = Math.abs(goal.s - view.s) < goal.s * 0.001 && Math.abs(goal.x - view.x) < 0.3 &&
+               Math.abs(goal.y - view.y) < 0.3;
+    if (done) { view.s = goal.s; view.x = goal.x; view.y = goal.y; }
+    apply();
+    if (done) { animating = false; } else { requestAnimationFrame(tick); }
+  }
+  function glide() { if (!animating) { animating = true; requestAnimationFrame(tick); } }
+  function jump() { view = Object.assign({}, goal); apply(); }
+
+  function zoomAt(factor, px, py) {
+    var s = clamp(goal.s * factor, minS, maxS);
+    // Keep the picture point under (px, py) in the same place.
+    var ix = (px - goal.x) / goal.s, iy = (py - goal.y) / goal.s;
+    goal = keepInView({ s: s, x: px - ix * s, y: py - iy * s });
+    glide();
+  }
+  function fit(animate) {
+    var s = fitScale();
+    minS = Math.min(s, 1) * 0.6;
+    goal = keepInView({ s: s, x: 0, y: 0 });
+    if (animate) { glide(); } else { jump(); }
+  }
+
+  // ---- mouse and touch ----
+  frame.addEventListener("wheel", function (e) {
+    e.preventDefault();
+    var r = frame.getBoundingClientRect();
+    var dy = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY;   // lines -> pixels
+    zoomAt(Math.exp(-dy * 0.0018), e.clientX - r.left, e.clientY - r.top);
+  }, { passive: false });
+
+  var drag = null;
+  frame.addEventListener("pointerdown", function (e) {
+    if (e.target.closest("#controls")) return;
+    drag = { x: e.clientX, y: e.clientY, gx: goal.x, gy: goal.y, moved: false,
+             box: e.target.closest(".box") };
+    frame.setPointerCapture(e.pointerId);
+  });
+  frame.addEventListener("pointermove", function (e) {
+    if (drag) {
+      var dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+      if (!drag.moved && Math.abs(dx) + Math.abs(dy) > 4) {
+        drag.moved = true; frame.classList.add("dragging"); tip.style.display = "none";
+      }
+      if (drag.moved) {
+        goal = keepInView({ s: goal.s, x: drag.gx + dx, y: drag.gy + dy });
+        jump();
+      }
+      return;
+    }
+    var box = e.target.closest(".box");
+    if (box) {
+      var r = frame.getBoundingClientRect();
+      tip.innerHTML = box.dataset.tip;
+      tip.style.display = "block";
+      var x = e.clientX - r.left + 14, y = e.clientY - r.top + 14;
+      if (x + tip.offsetWidth > frame.clientWidth - 4) x = e.clientX - r.left - tip.offsetWidth - 14;
+      if (y + tip.offsetHeight > frame.clientHeight - 4) y = e.clientY - r.top - tip.offsetHeight - 14;
+      tip.style.left = x + "px"; tip.style.top = y + "px";
+    } else {
+      tip.style.display = "none";
+    }
+  });
+  frame.addEventListener("pointerup", function (e) {
+    if (!drag) return;
+    var d = drag; drag = null; frame.classList.remove("dragging");
+    if (!d.moved && d.box) {
+      select(Number(d.box.dataset.node));
+      clicks += 1;
+      setValue({ node: Number(d.box.dataset.node), click: clicks });
+    }
+  });
+  frame.addEventListener("pointerleave", function () { tip.style.display = "none"; });
+  frame.addEventListener("dblclick", function (e) {
+    if (!e.target.closest(".box") && !e.target.closest("#controls")) fit(true);
+  });
+  document.getElementById("zoom-in").onclick = function () {
+    zoomAt(1.4, frame.clientWidth / 2, frame.clientHeight / 2);
+  };
+  document.getElementById("zoom-out").onclick = function () {
+    zoomAt(1 / 1.4, frame.clientWidth / 2, frame.clientHeight / 2);
+  };
+  document.getElementById("fit").onclick = function () { fit(true); };
+
+  function select(node) {
+    selected = node;
+    Object.keys(boxes).forEach(function (n) {
+      boxes[n].classList.toggle("selected", Number(n) === node);
+    });
+  }
+
+  function escape(s) {
+    return String(s).replace(/[&<>"]/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c];
+    });
+  }
+
+  function render(args) {
+    frame.style.height = args.height + "px";
+    setHeight(args.height + 2);
+    if (args.source !== source) {
+      source = args.source; W = args.width; H = args.height_px;
+      stage.style.width = W + "px"; stage.style.height = H + "px";
+      img.width = W; img.height = H; img.src = source;
+      stage.querySelectorAll(".box").forEach(function (b) { b.remove(); });
+      boxes = {};
+      args.boxes.forEach(function (b) {
+        var el = document.createElement("div");
+        el.className = "box";
+        el.style.left = b.x0 + "px"; el.style.top = b.y0 + "px";
+        el.style.width = (b.x1 - b.x0) + "px"; el.style.height = (b.y1 - b.y0) + "px";
+        el.dataset.node = b.node;
+        el.dataset.tip = b.tip.map(function (line, i) {
+          return i === 0 ? "<b>" + escape(line) + "</b>" : escape(line);
+        }).join("<br>");
+        el.setAttribute("role", "button");
+        el.setAttribute("aria-label", b.tip[0]);
+        stage.appendChild(el);
+        boxes[b.node] = el;
+      });
+      fit(false);
+    }
+    select(args.selected === null || args.selected === undefined ? null : args.selected);
+  }
+
+  window.addEventListener("message", function (e) {
+    if (e.data && e.data.type === "streamlit:render") render(e.data.args);
+  });
+  window.addEventListener("resize", function () { if (source) fit(false); });
+  send("streamlit:componentReady", { apiVersion: 1 });
+})();
+</script>
+</body>
+</html>
