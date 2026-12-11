@@ -12,7 +12,7 @@ The application runs on a local computer or an internal company server, for one
 person at a time. Uploaded data stays in the memory of the machine running the
 app; it is not saved to disk or sent to any external service.
 
-**Version 1:** 10 (December 2026)
+**Version 1:** 10th December 2026
 **Built on:** Jigyasa Tree 0.1.4
 **License:** Apache License 2.0
 
