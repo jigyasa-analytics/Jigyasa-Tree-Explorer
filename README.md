@@ -292,11 +292,11 @@ skipped by the upload page).
 - **Processing time and memory use grow with the size of the data and the
   tree.** Drawing the tree picture takes about a second for a tree of depth 3
   and a few seconds for depth 8; Excel files are slower to read than CSV.
-- The maximum depth in the app is 8, to keep the tree picture usable. Large
+- **The maximum depth in the app is 8**, to keep the tree picture usable. Large
   trees are hard to read when shown whole; zoom in or hover over a node.
-- Saved trees exist only while the browser tab is open. Download what you need
+- **Saved trees exist only while the browser tab is open.** Download what you need
   before closing it.
-- The saved model expects the converted column names (for example
+- **The saved model expects the converted column names** (for example
   `region = North`). To use it outside the app, prepare new data the same way,
   or score it in the app.
 
