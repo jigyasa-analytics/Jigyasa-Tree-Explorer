@@ -95,7 +95,7 @@ you can return to any step at any time.
 |---|---|
 | Python | 3.10, 3.11, 3.12 or 3.13 (3.12 recommended). Python 3.14 has not been tested yet. Check the version with `python --version`. |
 | Operating system | Windows and Linux (tested). macOS is supported by the start file but has not been tested yet. |
-| Web browser | A current version of Google Chrome or Microsoft Edge (tested). Firefox and Safari are supported by Streamlit but have not been tested with this app. |
+| Web browser | A current version of Google Chrome, Firefox or Microsoft Edge (tested). |
 | Internet | Needed once, for the first setup, which downloads the required packages from PyPI. After that the app runs without the internet. An offline installation is also possible (see [Manual installation](#manual-installation)). |
 | Disk space | About 800 MB for the app's own Python environment (`.venv`). |
 | Memory | Grows with the size of the data and the tree. At least 8 GB of RAM is recommended for large files. Uploads are limited to 200 MB per file. |
