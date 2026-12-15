@@ -1,0 +1,14 @@
+# Private by default: the app only answers on this computer and sends no usage
+# statistics. See the README before running it on a shared server.
+
+[server]
+address = "localhost"
+port = 8501
+headless = true
+maxUploadSize = 200
+
+[browser]
+gatherUsageStats = false
+
+[client]
+toolbarMode = "minimal"
